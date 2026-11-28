@@ -1,0 +1,9 @@
+numpy>=1.26
+pandas>=2.1
+pandas-datareader>=0.10
+yfinance>=0.2.40
+statsmodels>=0.14
+matplotlib>=3.8
+pyyaml>=6.0
+requests>=2.31
+jupyter>=1.0

@@ -1,0 +1,30 @@
+# All model parameters live here, so that no rule is tuned after seeing results.
+
+sample:
+  start: "2010-01-01"
+  end: null                  # null = most recent available year
+
+costs:
+  transaction_bps: 10        # per unit of turnover
+
+sentiment:
+  fred_series:
+    consumer_sentiment: "UMCSENT"
+    vix: "VIXCLS"
+  high_tercile: 0.667
+  low_tercile: 0.333
+
+benchmark: "^GSPC"
+
+basket_a:
+  keyword: "artificial intelligence"
+  size: 20                   # number of firms
+  min_market_cap_usd_bn: 10
+
+basket_b:
+  eps_growth_quantile: 0.667 # top third
+  pe_quantile: 0.333         # bottom third
+  exclude_negative_eps: true
+
+rebalance: "annual"
+implied_growth_horizon_years: 3

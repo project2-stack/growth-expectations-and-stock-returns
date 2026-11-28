@@ -1,0 +1,74 @@
+# Growth Expectations in Equities: AI Companies and High-Earnings, Low-Valuation Stocks
+
+This repository contains a mock equity portfolio that tests a single theory: investors extrapolate past growth too far into the future. The model is deliberately simple, with one selection rule per basket, one benchmark, and a small set of hypotheses, so that every result can be traced to the theory it is designed to test.
+
+## Theory
+
+A price-to-earnings ratio reflects the growth that the market expects from a firm. A high ratio implies high expected growth, and a low ratio implies low expected growth. Lakonishok, Shleifer, and Vishny (1994) argue that investors extrapolate past growth too far, so that stocks with high expected growth are overpriced and stocks with low expected growth are underpriced. Baker and Wurgler (2007) add that sentiment has the largest effect on firms that are difficult to value, because their prices depend mainly on expectations about the distant future.
+
+Artificial intelligence companies are a clear case of high expected growth and difficult valuation. Mature firms with strong current earnings and low valuations are the opposite case. Slow earnings growth in the second group does not by itself imply low returns, because the price already reflects the slower growth that the market expects.
+
+## Construction
+
+- **Basket A, artificial intelligence companies:** each year, the large-capitalisation firms whose annual reports (Form 10-K) mention "artificial intelligence" most often. The selection uses only filings available at the time of each rebalance, which avoids selecting firms with hindsight.
+- **Basket B, high earnings growth and low valuation:** firms in the top third by earnings-per-share growth and the bottom third by price-to-earnings ratio, excluding members of Basket A and firms with negative earnings.
+- **Weighting:** equal weights in both baskets.
+- **Rebalancing:** annual.
+- **Benchmark:** S&P 500.
+
+## Hypotheses
+
+- **H1:** the realised earnings growth of Basket A falls short of the growth implied by its price-to-earnings ratio. The implied growth rate is obtained from the Gordon growth model and compared with realised earnings growth over the next three years.
+- **H2:** Basket B earns a higher risk-adjusted return than Basket A over the full sample.
+- **H3:** the gap between implied and realised growth in Basket A is widest after periods of high investor sentiment.
+
+## Sentiment index
+
+The index is the average of the standardised University of Michigan Consumer Sentiment Index and the standardised, inverted VIX, both from FRED. A high value indicates optimism, and a low value indicates pessimism.
+
+## Common design
+
+- **Sample period:** January 2010 to the most recent available year.
+- **Transaction costs:** 10 basis points per unit of turnover.
+- **Metrics:** annual return, volatility, Sharpe ratio, maximum drawdown, and beta to the S&P 500.
+
+## Repository structure
+
+```
+growth-expectations-equities/
+├── config.yaml          all parameters in one place
+├── requirements.txt
+├── data/
+│   ├── raw/             downloaded data (not tracked)
+│   └── processed/       cleaned data (not tracked)
+├── src/
+│   ├── data.py          price downloads
+│   ├── edgar.py         filings, keyword counts, and earnings from SEC EDGAR
+│   ├── sentiment.py     sentiment index
+│   ├── baskets.py       construction of Baskets A and B
+│   ├── backtest.py      portfolio returns
+│   └── metrics.py       performance metrics and tests
+├── notebooks/           analysis and figures
+└── reports/figures/     saved charts
+```
+
+## Data sources
+
+- **Equity prices:** Yahoo Finance, through the `yfinance` package.
+- **Filings and earnings per share:** SEC EDGAR full-text search and XBRL company facts.
+- **Sentiment inputs:** Federal Reserve Economic Data (FRED).
+
+## Known limitations
+
+- Keyword counts measure how often firms discuss artificial intelligence, which is an imperfect proxy for how much of their business depends on it.
+- The universe is limited to firms with machine-readable filings on EDGAR.
+
+## Status
+
+Work in progress. Results will be added as the analysis is completed.
+
+## References
+
+- Baker, M., and Wurgler, J. (2007). Investor sentiment in the stock market. *Journal of Economic Perspectives*, 21(2), 129–151.
+- Gordon, M. J. (1959). Dividends, earnings, and stock prices. *Review of Economics and Statistics*, 41(2), 99–105.
+- Lakonishok, J., Shleifer, A., and Vishny, R. W. (1994). Contrarian investment, extrapolation, and risk. *Journal of Finance*, 49(5), 1541–1578.
