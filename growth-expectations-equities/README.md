@@ -26,6 +26,8 @@ Artificial intelligence companies are a clear case of high expected growth and d
 
 The index is the average of the standardised University of Michigan Consumer Sentiment Index and the standardised, inverted VIX, both from FRED. A high value indicates optimism, and a low value indicates pessimism.
 
+Each series is standardised with an expanding window, so the value of the index in any month uses only data available in that month. Both series begin in 1990, which provides a long history before the sample period. For hypothesis H3, each month is labelled as low, middle, or high sentiment by full-sample terciles, and returns in each month are compared with the sentiment label of the month before.
+
 ## Common design
 
 - **Sample period:** January 2010 to the most recent available year.

@@ -22,6 +22,7 @@ sentiment:
   fred_series:
     consumer_sentiment: "UMCSENT"
     vix: "VIXCLS"
+  min_history_months: 36     # months of history before the index is reported
   high_tercile: 0.667
   low_tercile: 0.333
 
