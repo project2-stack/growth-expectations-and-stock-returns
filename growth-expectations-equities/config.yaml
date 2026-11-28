@@ -1,5 +1,9 @@
 # All model parameters live here, so that no rule is tuned after seeing results.
 
+paths:
+  raw: "data/raw"
+  processed: "data/processed"
+
 sample:
   start: "2010-01-01"
   end: null                  # null = most recent available year
@@ -14,7 +18,8 @@ sentiment:
   high_tercile: 0.667
   low_tercile: 0.333
 
-benchmark: "^GSPC"
+benchmark: "SPY"            # S&P 500 ETF; adjusted prices include dividends
+risk_free: "DTB3"            # three-month Treasury bill, FRED
 
 basket_a:
   keyword: "artificial intelligence"
