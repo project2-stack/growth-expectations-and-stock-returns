@@ -53,31 +53,50 @@ def fetch_fred(series_id: str, raw_dir: str | Path, refresh: bool = False) -> pd
     return values.dropna().rename(series_id)
 
 
+PRICE_FIELDS = {"adj_close": "Adj Close", "close": "Close", "splits": "Stock Splits"}
+
+
+def _field(raw: pd.DataFrame, field: str, tickers: list[str]) -> pd.DataFrame:
+    """One field from a yfinance download, as a DataFrame with ticker columns."""
+    if isinstance(raw.columns, pd.MultiIndex):
+        return raw[field].reindex(columns=tickers)
+    return raw[[field]].set_axis(tickers, axis=1)
+
+
 def fetch_prices(tickers: list[str], start: str, end: str | None,
-                 raw_dir: str | Path, refresh: bool = False) -> pd.DataFrame:
-    """Daily adjusted closes, one column per ticker.
+                 raw_dir: str | Path, refresh: bool = False) -> dict[str, pd.DataFrame]:
+    """Daily price data, one column per ticker, cached to CSV.
+
+    Three tables are returned:
+        adj_close  adjusted for splits and dividends, used for returns
+        close      adjusted for splits only, used for price-to-earnings ratios
+        splits     split ratios on split dates (0 on other days), used to put
+                   reported earnings per share on the same basis as prices
 
     The cache is extended when new tickers are requested, so that adding
-    firms to a basket in a later year does not download existing ones again.
+    firms later does not download existing ones again.
     """
-    cache = Path(raw_dir) / "prices_daily.csv"
-    cached = pd.DataFrame()
-    if cache.exists() and not refresh:
-        cached = pd.read_csv(cache, index_col=0, parse_dates=True)
+    raw_dir = Path(raw_dir)
+    caches = {name: raw_dir / f"prices_{name}.csv" for name in PRICE_FIELDS}
+    tables = {name: pd.DataFrame() for name in PRICE_FIELDS}
+    if not refresh and all(path.exists() for path in caches.values()):
+        tables = {name: pd.read_csv(path, index_col=0, parse_dates=True)
+                  for name, path in caches.items()}
 
-    missing = [t for t in tickers if t not in cached.columns]
+    missing = [t for t in tickers if t not in tables["adj_close"].columns]
     if missing:
         import yfinance as yf
 
-        new = yf.download(missing, start=start, end=end, auto_adjust=True,
-                          progress=False)["Close"]
-        if isinstance(new, pd.Series):
-            new = new.to_frame(missing[0])
-        cached = pd.concat([cached, new], axis=1).sort_index()
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        cached.to_csv(cache)
+        raw = yf.download(missing, start=start, end=end, auto_adjust=False,
+                          actions=True, progress=False)
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        for name, field in PRICE_FIELDS.items():
+            new = _field(raw, field, missing)
+            tables[name] = pd.concat([tables[name], new], axis=1).sort_index()
+            tables[name].to_csv(caches[name])
 
-    return cached[tickers]
+    tables["splits"] = tables["splits"].fillna(0)
+    return {name: table.reindex(columns=tickers) for name, table in tables.items()}
 
 
 # --------------------------------------------------------------------------
@@ -114,15 +133,15 @@ def monthly_sentiment_inputs(consumer: pd.Series, vix: pd.Series) -> pd.DataFram
 def build_market_data(cfg: dict, refresh: bool = False) -> dict[str, pd.DataFrame]:
     """Benchmark returns, the risk-free rate, and the sentiment inputs.
 
-    Stock prices for each basket are downloaded later, once src/edgar.py has
-    selected the members, by calling fetch_prices with their tickers.
+    Prices for the individual stocks are downloaded by src/baskets.py, which
+    calls fetch_prices with the tickers in the universe.
     """
     raw_dir = cfg["paths"]["raw"]
     start = cfg["sample"]["start"]
     end = cfg["sample"]["end"]
 
     benchmark = monthly_returns(
-        fetch_prices([cfg["benchmark"]], start, end, raw_dir, refresh))
+        fetch_prices([cfg["benchmark"]], start, end, raw_dir, refresh)["adj_close"])
 
     risk_free = monthly_risk_free(fetch_fred(cfg["risk_free"], raw_dir, refresh))
 

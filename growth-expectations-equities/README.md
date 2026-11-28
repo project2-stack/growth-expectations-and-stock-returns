@@ -13,7 +13,9 @@ Artificial intelligence companies are a clear case of high expected growth and d
 - **Basket A, artificial intelligence companies:** each year, the large-capitalisation firms whose annual reports (Form 10-K) mention "artificial intelligence" most often. The selection uses only filings available at the time of each rebalance, which avoids selecting firms with hindsight.
 - **Basket B, high earnings growth and low valuation:** firms in the top third by earnings-per-share growth and the bottom third by price-to-earnings ratio, excluding members of Basket A and firms with negative earnings.
 - **Weighting:** equal weights in both baskets.
-- **Rebalancing:** annual.
+- **Rebalancing:** annual, on the last trading day of April. Most firms with December year ends file their 10-K by the end of March, so a full set of annual reports is public by the rebalance date. Only filings dated on or before the rebalance date are used.
+- **Minimum size:** Basket A holds up to 20 firms and is left empty in any year in which fewer than five firms mention artificial intelligence. This condition is likely to bind in the early years of the sample, which is itself informative about when the theme entered annual reports.
+- **Stock splits:** reported earnings per share are divided by all later stock splits, so that earnings and historical prices are on the same share basis when price-to-earnings ratios are calculated.
 - **Benchmark:** S&P 500.
 
 ## Hypotheses

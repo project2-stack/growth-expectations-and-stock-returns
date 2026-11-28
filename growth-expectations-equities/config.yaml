@@ -31,8 +31,8 @@ risk_free: "DTB3"            # three-month Treasury bill, FRED
 
 basket_a:
   keyword: "artificial intelligence"
-  size: 20                   # number of firms
-  min_market_cap_usd_bn: 10
+  size: 20                   # maximum number of firms
+  min_size: 5                # basket left empty in years with fewer qualifying firms
 
 basket_b:
   eps_growth_quantile: 0.667 # top third
@@ -40,4 +40,5 @@ basket_b:
   exclude_negative_eps: true
 
 rebalance: "annual"
+rebalance_month: 4           # last trading day of April, after most 10-Ks are filed
 implied_growth_horizon_years: 3
