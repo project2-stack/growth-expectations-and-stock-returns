@@ -4,6 +4,13 @@ paths:
   raw: "data/raw"
   processed: "data/processed"
 
+sec:
+  # The SEC requires a name and contact email for automated downloads.
+  user_agent: "Your Name your.email@example.com"
+  requests_per_second: 8     # SEC limit is 10
+
+universe: "sp500_current"    # today's S&P 500 members (survivorship bias noted)
+
 sample:
   start: "2010-01-01"
   end: null                  # null = most recent available year

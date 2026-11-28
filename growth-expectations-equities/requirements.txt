@@ -7,3 +7,5 @@ matplotlib>=3.8
 pyyaml>=6.0
 requests>=2.31
 jupyter>=1.0
+lxml>=5.0
+pytest>=8.0

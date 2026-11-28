@@ -1,4 +1,4 @@
-# Growth Expectations in Equities: AI Companies and High-Earnings, Low-Valuation Stocks
+# Do Investors Overpay for Growth? AI Stocks versus Value Stocks
 
 This repository contains a mock equity portfolio that tests a single theory: investors extrapolate past growth too far into the future. The model is deliberately simple, with one selection rule per basket, one benchmark, and a small set of hypotheses, so that every result can be traced to the theory it is designed to test.
 
@@ -35,7 +35,7 @@ The index is the average of the standardised University of Michigan Consumer Sen
 ## Repository structure
 
 ```
-growth-expectations-equities/
+growth-expectations-and-stock-returns/
 ├── config.yaml          all parameters in one place
 ├── requirements.txt
 ├── data/
@@ -48,6 +48,7 @@ growth-expectations-equities/
 │   ├── baskets.py       construction of Baskets A and B
 │   ├── backtest.py      portfolio returns
 │   └── metrics.py       performance metrics and tests
+├── tests/               offline tests of the parsing functions
 ├── notebooks/           analysis and figures
 └── reports/figures/     saved charts
 ```
@@ -55,12 +56,14 @@ growth-expectations-equities/
 ## Data sources
 
 - **Equity prices:** Yahoo Finance, through the `yfinance` package.
-- **Filings and earnings per share:** SEC EDGAR full-text search and XBRL company facts.
+- **Filings and earnings per share:** SEC EDGAR filing archives and XBRL company facts. Earnings per share are taken as first reported, before any later restatement.
+- **Universe:** current members of the S&P 500, from the Wikipedia list of constituents.
 - **Sentiment inputs:** Federal Reserve Economic Data (FRED).
 
 ## Known limitations
 
-- Keyword counts measure how often firms discuss artificial intelligence, which is an imperfect proxy for how much of their business depends on it.
+- Keyword counts measure how often firms discuss artificial intelligence, which is an imperfect proxy for how much of their business depends on it. The abbreviation "AI" is excluded from the count, since it has other meanings in financial filings.
+- The universe consists of current S&P 500 members, so firms that left the index during the sample are missing. This survivorship bias is likely to raise the returns of both baskets.
 - The universe is limited to firms with machine-readable filings on EDGAR.
 
 ## Status
