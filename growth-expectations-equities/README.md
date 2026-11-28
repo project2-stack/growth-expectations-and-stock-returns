@@ -78,7 +78,18 @@ growth-expectations-and-stock-returns/
 
 ## Reproducing the results
 
-Set `sec.user_agent` in `config.yaml` to a name and email address, as the SEC requires, and run the steps in order from the repository root:
+### On GitHub, without a local installation
+
+The workflow in `.github/workflows/run-pipeline.yml` runs the full pipeline on GitHub's servers and commits the results to this repository.
+
+1. Add a repository secret named `SEC_USER_AGENT` (Settings, then Secrets and variables, then Actions) with a name and email address, which the SEC requires. The secret keeps the email address out of the public code.
+2. Open the Actions tab, select **Run pipeline**, and choose **Run workflow**.
+
+The first run takes several hours, mainly to read the 10-K filings. Downloads are cached, so if the SEC step reaches its time limit, running the workflow again continues from the point at which it stopped.
+
+### On a local machine
+
+Set the `SEC_USER_AGENT` environment variable, or `sec.user_agent` in `config.yaml`, to a name and email address, and run the steps in order from the repository root:
 
 ```
 pip install -r requirements.txt

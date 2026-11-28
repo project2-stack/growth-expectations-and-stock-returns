@@ -23,6 +23,7 @@ from __future__ import annotations
 import html
 import io
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -77,8 +78,9 @@ class Edgar:
                  requests_per_second: float = 8):
         if not user_agent or user_agent == PLACEHOLDER_AGENT or "example.com" in user_agent:
             raise ValueError(
-                "Set sec.user_agent in config.yaml to your name and email, "
-                "for example 'Jane Doe jane.doe@gmail.com'. The SEC requires it.")
+                "Set the SEC_USER_AGENT environment variable, or sec.user_agent in "
+                "config.yaml, to your name and email, for example "
+                "'Jane Doe jane.doe@gmail.com'. The SEC requires it.")
         self.session = requests.Session()
         self.session.headers.update({"User-Agent": user_agent,
                                      "Accept-Encoding": "gzip, deflate"})
@@ -238,9 +240,12 @@ def collect(cfg: dict) -> dict[str, pd.DataFrame]:
     # has a filing to look back on.
     since = str(pd.Timestamp(cfg["sample"]["start"]).year - 1) + "-01-01"
 
-    client = Edgar(sec["user_agent"], raw_dir, sec["requests_per_second"])
+    # An environment variable overrides config.yaml, so that the contact email
+    # can be kept out of the public repository (see .github/workflows/).
+    user_agent = os.environ.get("SEC_USER_AGENT") or sec["user_agent"]
+    client = Edgar(user_agent, raw_dir, sec["requests_per_second"])
     ciks = client.ticker_to_cik()
-    tickers = sp500_tickers(raw_dir, sec["user_agent"])
+    tickers = sp500_tickers(raw_dir, user_agent)
     universe = pd.DataFrame({"ticker": [t for t in tickers if t in ciks]})
     universe["cik"] = universe["ticker"].map(ciks)
     skipped = sorted(set(tickers) - set(universe["ticker"]))
