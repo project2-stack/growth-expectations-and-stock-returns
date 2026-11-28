@@ -42,3 +42,4 @@ basket_b:
 rebalance: "annual"
 rebalance_month: 4           # last trading day of April, after most 10-Ks are filed
 implied_growth_horizon_years: 3
+equity_risk_premium: 0.05     # added to the T-bill rate to give the required return
