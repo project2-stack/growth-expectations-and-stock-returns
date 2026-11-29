@@ -33,11 +33,13 @@ basket_a:
   keyword: "artificial intelligence"
   size: 20                   # maximum number of firms
   min_size: 5                # basket left empty in years with fewer qualifying firms
+  min_mentions: 3            # firms are ranked by mentions per 10,000 words
 
 basket_b:
   eps_growth_quantile: 0.667 # top third
   pe_quantile: 0.333         # bottom third
   exclude_negative_eps: true
+  min_prior_earnings_yield: 0.01  # excludes growth from a near-zero earnings base
 
 rebalance: "annual"
 rebalance_month: 4           # last trading day of April, after most 10-Ks are filed

@@ -9,14 +9,15 @@ Timing
 
 Basket A, artificial intelligence companies
     For each firm, the latest 10-K filed in the previous 15 months. Firms are
-    ranked by the number of mentions of "artificial intelligence", and the
-    top firms with at least one mention enter the basket. If fewer firms than
+    ranked by mentions of "artificial intelligence" per 10,000 words, and the
+    top firms with at least three mentions enter the basket. If fewer firms than
     the minimum size qualify, the basket is left empty for that year.
 
 Basket B, high earnings growth and low valuation
     Among the remaining firms with positive earnings in the latest two
-    fiscal years: earnings-per-share growth in the top third and a
-    price-to-earnings ratio in the bottom third.
+    fiscal years, and prior-year earnings of at least 1% of the share price:
+    earnings-per-share growth in the top third and a price-to-earnings ratio
+    in the bottom third. Firms with several share classes are counted once.
 
 Stock splits
     Earnings per share are reported on the share count at the time of
@@ -73,13 +74,22 @@ def latest_before(records: pd.DataFrame, date: pd.Timestamp,
     return window.sort_values("filed").groupby("ticker").tail(1)
 
 
-def select_basket_a(mentions: pd.DataFrame, date: pd.Timestamp,
-                    size: int, min_size: int) -> pd.DataFrame:
-    latest = latest_before(mentions, date)
-    latest = latest[latest["mentions"] > 0]
+def select_basket_a(mentions: pd.DataFrame, date: pd.Timestamp, size: int,
+                    min_size: int, min_mentions: int = 3) -> pd.DataFrame:
+    """Firms ranked by mentions per 10,000 words of their latest 10-K.
+
+    Intensity is used in place of the raw count, since a raw count favours
+    long filings: large financial firms discuss AI at length among their
+    risk factors without AI being central to their business. A minimum
+    number of mentions keeps a single passing mention in a short filing from
+    ranking highly.
+    """
+    latest = latest_before(mentions, date).copy()
+    latest = latest[(latest["mentions"] >= min_mentions) & (latest["words"] > 0)]
     if len(latest) < min_size:
         return latest.iloc[0:0]
-    return latest.sort_values(["mentions", "ticker"], ascending=[False, True]).head(size)
+    latest["intensity"] = latest["mentions"] / latest["words"] * 10_000
+    return latest.sort_values(["intensity", "ticker"], ascending=[False, True]).head(size)
 
 
 def earnings_snapshot(eps: pd.DataFrame, date: pd.Timestamp) -> pd.DataFrame:
@@ -104,12 +114,19 @@ def earnings_snapshot(eps: pd.DataFrame, date: pd.Timestamp) -> pd.DataFrame:
 
 
 def select_basket_b(snapshot: pd.DataFrame, prices: pd.Series, exclude: set[str],
-                    growth_quantile: float, pe_quantile: float) -> pd.DataFrame:
-    """Top third by EPS growth and bottom third by P/E, among eligible firms."""
+                    growth_quantile: float, pe_quantile: float,
+                    min_prior_yield: float = 0.01) -> pd.DataFrame:
+    """Top third by EPS growth and bottom third by P/E, among eligible firms.
+
+    Firms whose prior-year earnings were close to zero (an earnings yield
+    below min_prior_yield) are excluded, since growth from a near-zero base
+    reflects a recovery and says little about sustained growth.
+    """
     df = snapshot[~snapshot["ticker"].isin(exclude)].copy()
     df = df[(df["eps"] > 0) & (df["eps_prior"] > 0)]
     df["price"] = df["ticker"].map(prices)
     df = df.dropna(subset=["price"])
+    df = df[df["eps_prior"] / df["price"] >= min_prior_yield]
     df["eps_growth"] = df["eps"] / df["eps_prior"] - 1
     df["pe"] = df["price"] / df["eps"]
     if df.empty:
@@ -127,7 +144,9 @@ def build_baskets(cfg: dict) -> pd.DataFrame:
     from src.data import fetch_prices
 
     processed = Path(cfg["paths"]["processed"])
-    universe = pd.read_csv(processed / "universe.csv")
+    # Firms with several share classes (for example FOX and FOXA) appear once,
+    # so that no company is counted twice.
+    universe = pd.read_csv(processed / "universe.csv").drop_duplicates("cik")
     mentions = pd.read_csv(processed / "ai_mentions.csv", parse_dates=["filed"])
     eps = pd.read_csv(processed / "eps_annual.csv", parse_dates=["fy_end", "filed"])
 
@@ -140,21 +159,23 @@ def build_baskets(cfg: dict) -> pd.DataFrame:
     rows = []
     for date in rebalance_dates(prices["close"].index, cfg["sample"]["start"],
                                 cfg["rebalance_month"]):
-        basket_a = select_basket_a(mentions, date, a_cfg["size"], a_cfg["min_size"])
+        basket_a = select_basket_a(mentions[mentions["ticker"].isin(tickers)], date,
+                                   a_cfg["size"], a_cfg["min_size"], a_cfg["min_mentions"])
         for rec in basket_a.itertuples(index=False):
             rows.append({"rebalance": date.date(), "basket": "A", "ticker": rec.ticker,
-                         "mentions": rec.mentions})
+                         "mentions": rec.mentions, "intensity": rec.intensity})
 
         close_on_date = prices["close"].loc[:date].iloc[-1]
-        snapshot = earnings_snapshot(eps, date)
+        snapshot = earnings_snapshot(eps[eps["ticker"].isin(tickers)], date)
         basket_b = select_basket_b(snapshot, close_on_date, set(basket_a["ticker"]),
-                                   b_cfg["eps_growth_quantile"], b_cfg["pe_quantile"])
+                                   b_cfg["eps_growth_quantile"], b_cfg["pe_quantile"],
+                                   b_cfg["min_prior_earnings_yield"])
         for rec in basket_b.itertuples(index=False):
             rows.append({"rebalance": date.date(), "basket": "B", "ticker": rec.ticker,
                          "eps_growth": rec.eps_growth, "pe": rec.pe})
 
-    return pd.DataFrame(rows, columns=["rebalance", "basket", "ticker",
-                                       "mentions", "eps_growth", "pe"])
+    return pd.DataFrame(rows, columns=["rebalance", "basket", "ticker", "mentions",
+                                       "intensity", "eps_growth", "pe"])
 
 
 if __name__ == "__main__":

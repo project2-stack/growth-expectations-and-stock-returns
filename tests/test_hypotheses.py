@@ -3,15 +3,27 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.hypotheses import implied_growth, realised_growth, run_h2, to_markdown
+from src.hypotheses import implied_growth, market_pe, realised_growth, run_h2, to_markdown
 
 T = pd.Timestamp
 
 
-def test_implied_growth_rises_with_pe():
-    # P/E of 50 with a 9% required return implies 7% long-run growth.
-    assert implied_growth(50, 0.09) == pytest.approx(0.07)
-    assert implied_growth(10, 0.09) < implied_growth(50, 0.09)
+def test_implied_growth_returns_pe_to_market_in_three_years():
+    # At the market multiple, earnings need only grow at the required return.
+    assert implied_growth(20, 20, 0.08, 3) == pytest.approx(0.08)
+    # At twice the market multiple: 1.08 x 2^(1/3) - 1, about 36% a year.
+    assert implied_growth(40, 20, 0.08, 3) == pytest.approx(1.08 * 2 ** (1 / 3) - 1)
+    # Check the definition directly: after three years the P/E equals the market's.
+    g = implied_growth(40, 20, 0.08, 3)
+    price, eps = 40.0, 1.0
+    assert (price * 1.08 ** 3) / (eps * (1 + g) ** 3) == pytest.approx(20)
+    assert implied_growth(10, 20, 0.08, 3) < 0.08
+
+
+def test_market_pe_is_the_median_over_profitable_firms():
+    snapshot = pd.DataFrame({"ticker": ["A", "B", "C", "D"], "eps": [1.0, 2.0, 1.0, -1.0]})
+    prices = pd.Series({"A": 10.0, "B": 40.0, "C": 30.0, "D": 50.0})
+    assert market_pe(snapshot, prices) == pytest.approx(20.0)
 
 
 def test_realised_growth_uses_first_reported_value_three_years_later():

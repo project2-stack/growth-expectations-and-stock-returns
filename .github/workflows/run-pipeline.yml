@@ -1,3 +1,13 @@
+# Runs the full pipeline on GitHub's servers and commits the results.
+#
+# Setup (once): Settings > Secrets and variables > Actions > New repository
+# secret, named SEC_USER_AGENT, with a value such as "Jane Doe jane@gmail.com".
+#
+# To run: Actions tab > Run pipeline > Run workflow.
+#
+# Downloads are cached between runs. If the SEC step does not finish within
+# its time limit, run the workflow again and it continues where it stopped.
+
 name: Run pipeline
 
 on:
@@ -86,5 +96,12 @@ jobs:
             echo "No changes to commit."
           else
             git commit -m "Update results from pipeline run"
-            git push
+            # Another commit may have reached main during the run: fetch it and
+            # retry. If another run already saved results, finish with a warning.
+            for attempt in 1 2 3; do
+              if git pull --rebase origin main && git push; then exit 0; fi
+              git rebase --abort 2>/dev/null || true
+              sleep 10
+            done
+            echo "::warning::Results were not pushed because main changed during the run. Run the workflow again for up-to-date results."
           fi

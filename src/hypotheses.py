@@ -7,15 +7,27 @@ H3  The gap between implied and realised growth in Basket A is widest after
     periods of high investor sentiment.
 
 Implied growth
-    The Gordon growth model gives P = D / (r - g). With all earnings paid
-    out, D = E, so the growth rate implied by a price-to-earnings ratio is
-        g = r - E / P
-    where r is the three-month Treasury bill rate at the rebalance plus a
-    fixed equity risk premium. This is the simplest form of the model, and it
-    describes long-run growth. Realised growth is the annual growth rate of
-    first-reported, split-adjusted earnings per share over the following
-    three fiscal years. Firms with negative earnings at either end are left
-    out, because a growth rate between a loss and a profit is not defined.
+    The question is how fast earnings must grow over the next h years (three)
+    for a firm's price-to-earnings ratio to return to the market median,
+    given that investors expect the price to rise at the required return r.
+    If P grows to P(1 + r)^h and the P/E then equals the market median M:
+        E_h = P (1 + r)^h / M
+        1 + g = (1 + r) x (P/E / M)^(1/h)
+    r is the three-month Treasury bill rate at the rebalance plus a fixed
+    equity risk premium, and M is the median P/E of the universe at the same
+    date. With a required return of 8%, a firm priced at twice the market
+    multiple must grow its earnings by about 36% a year for three years to
+    justify its price. Dividends are ignored, which slightly overstates implied growth
+    for firms that pay them.
+
+    Realised growth is the annual growth rate of first-reported,
+    split-adjusted earnings per share over the same three years. Firms with
+    negative earnings at either end are left out, because a growth rate
+    between a loss and a profit is not defined.
+
+    The gap is measured in log points, log(1 + realised) - log(1 + implied),
+    so that a few firms growing from a very small base do not dominate the
+    average.
 
 Inference
     Firm-level tests (H1, H3) cluster standard errors by rebalance year,
@@ -46,9 +58,18 @@ HAC_LAGS = 12
 # Implied and realised growth
 # --------------------------------------------------------------------------
 
-def implied_growth(pe: float, required_return: float) -> float:
-    """Long-run growth implied by a P/E ratio under the Gordon model (full payout)."""
-    return required_return - 1.0 / pe
+def implied_growth(pe: float, market_pe: float, required_return: float,
+                   horizon: int) -> float:
+    """Annual EPS growth needed for the P/E to return to the market median in `horizon` years."""
+    return (1 + required_return) * (pe / market_pe) ** (1 / horizon) - 1
+
+
+def market_pe(snapshot: pd.DataFrame, prices: pd.Series) -> float:
+    """Median P/E across firms with positive earnings."""
+    eps = snapshot.set_index("ticker")["eps"]
+    eps = eps[eps > 0]
+    pe = prices.reindex(eps.index) / eps
+    return float(pe.dropna().median())
 
 
 def realised_growth(eps: pd.DataFrame, ticker: str, base_fy_end: pd.Timestamp,
@@ -68,12 +89,18 @@ def realised_growth(eps: pd.DataFrame, ticker: str, base_fy_end: pd.Timestamp,
 def growth_gaps(baskets: pd.DataFrame, eps: pd.DataFrame, close: pd.DataFrame,
                 risk_free_annual: pd.Series, equity_premium: float,
                 horizon: int) -> pd.DataFrame:
-    """Implied growth, realised growth, and their gap for every basket member."""
+    """Implied growth, realised growth, and their gap for every basket member.
+
+    `eps` and `close` should cover the whole universe, since the market
+    median P/E is calculated from all firms.
+    """
     rows = []
     for date, members in baskets.groupby("rebalance"):
         date = pd.Timestamp(date)
-        snapshot = earnings_snapshot(eps, date).set_index("ticker")
+        full_snapshot = earnings_snapshot(eps, date)
         price = close.loc[:date].iloc[-1]
+        median_pe = market_pe(full_snapshot, price)
+        snapshot = full_snapshot.set_index("ticker")
         rf = risk_free_annual[risk_free_annual.index.to_period("M")
                               == date.to_period("M")]
         if rf.empty:
@@ -88,13 +115,14 @@ def growth_gaps(baskets: pd.DataFrame, eps: pd.DataFrame, close: pd.DataFrame,
             pe = price[rec.ticker] / base["eps"]
             rows.append({
                 "rebalance": date, "basket": rec.basket, "ticker": rec.ticker, "pe": pe,
-                "implied": implied_growth(pe, required),
+                "market_pe": median_pe,
+                "implied": implied_growth(pe, median_pe, required, horizon),
                 "realised": realised_growth(eps, rec.ticker, base["fy_end"],
                                             base["eps"], horizon),
             })
     gaps = pd.DataFrame(rows)
     if not gaps.empty:
-        gaps["gap"] = gaps["realised"] - gaps["implied"]
+        gaps["gap"] = np.log1p(gaps["realised"]) - np.log1p(gaps["implied"])
     return gaps
 
 
@@ -113,7 +141,10 @@ def clustered_mean(values: pd.Series, groups: pd.Series) -> dict:
 
 
 def run_h1(gaps: pd.DataFrame) -> pd.DataFrame:
-    """Mean gap (realised minus implied growth) by basket. H1 predicts a negative mean for A."""
+    """Mean gap in log points (realised minus implied growth) by basket.
+
+    H1 predicts a negative mean for A.
+    """
     rows = {}
     for basket in ("A", "B"):
         sub = gaps[gaps["basket"] == basket]
@@ -219,9 +250,11 @@ def run(cfg: dict) -> dict[str, pd.DataFrame]:
     sentiment = pd.read_csv(processed / "sentiment_index_monthly.csv",
                             index_col=0, parse_dates=True)["sentiment"]
 
-    prices = fetch_prices(sorted(baskets["ticker"].unique()), cfg["sample"]["start"],
-                          cfg["sample"]["end"], cfg["paths"]["raw"])
-    eps = split_adjust_eps(eps, prices["splits"])
+    universe = pd.read_csv(processed / "universe.csv").drop_duplicates("cik")
+    tickers = sorted(set(universe["ticker"]) | set(baskets["ticker"]))
+    prices = fetch_prices(tickers, cfg["sample"]["start"], cfg["sample"]["end"],
+                          cfg["paths"]["raw"])
+    eps = split_adjust_eps(eps[eps["ticker"].isin(tickers)], prices["splits"])
 
     s_cfg = cfg["sentiment"]
     gaps = growth_gaps(baskets, eps, prices["close"], risk_free * 12,
@@ -245,7 +278,9 @@ def write_report(out: dict[str, pd.DataFrame], performance: pd.DataFrame,
         "decimals unless stated otherwise.\n",
         "## Performance\n", to_markdown(performance),
         "## H1: realised minus implied growth\n",
-        "A negative mean for Basket A supports H1. Basket B is shown for comparison.\n",
+        "Implied growth is the annual EPS growth needed for each firm's P/E to return to "
+        "the market median within three years. The gap is in log points. A negative mean "
+        "for Basket A supports H1. Basket B is shown for comparison.\n",
         to_markdown(out["h1"]),
         "## H2: Basket B minus Basket A\n",
         "Positive estimates support H2. Newey-West t-statistics with 12 lags.\n",

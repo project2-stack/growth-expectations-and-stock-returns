@@ -36,6 +36,9 @@ def cumulative_returns(returns: pd.DataFrame, path: Path) -> None:
     start = returns["A"].first_valid_index()
     data = returns.loc[start:, ["A", "B", "S&P 500"]].fillna(0)
     wealth = (1 + data).cumprod()
+    # Start every line at $1 at the end of the month before the first return.
+    origin = pd.DataFrame(1.0, index=[start - pd.offsets.MonthEnd(1)], columns=wealth.columns)
+    wealth = pd.concat([origin, wealth])
 
     fig, ax = plt.subplots(figsize=(9, 5), dpi=150)
     for name in wealth.columns:
@@ -48,7 +51,7 @@ def cumulative_returns(returns: pd.DataFrame, path: Path) -> None:
     ax.yaxis.set_major_locator(LogLocator(base=10, subs=(0.5, 1.0, 2.0)))
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"${v:,.2f}".rstrip("0").rstrip(".")))
     ax.yaxis.set_minor_formatter(NullFormatter())
-    _style(ax, f"Growth of $1 invested in {start:%B %Y}", "Value (log scale)")
+    _style(ax, f"Growth of $1 invested at the end of {wealth.index[0]:%B %Y}", "Value (log scale)")
     ax.legend(frameon=False, fontsize=9, loc="upper left")
     fig.tight_layout()
     fig.savefig(path)

@@ -17,6 +17,7 @@ Run from the repository root:
 from __future__ import annotations
 
 import io
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -54,6 +55,8 @@ def fetch_fred(series_id: str, raw_dir: str | Path, refresh: bool = False) -> pd
 
 
 PRICE_FIELDS = {"adj_close": "Adj Close", "close": "Close", "splits": "Stock Splits"}
+BATCH_SIZE = 50
+MAX_MISSING_SHARE = 0.10  # stop if more than 10% of tickers return nothing
 
 
 def _field(raw: pd.DataFrame, field: str, tickers: list[str]) -> pd.DataFrame:
@@ -87,13 +90,39 @@ def fetch_prices(tickers: list[str], start: str, end: str | None,
     if missing:
         import yfinance as yf
 
-        raw = yf.download(missing, start=start, end=end, auto_adjust=False,
-                          actions=True, progress=False)
         raw_dir.mkdir(parents=True, exist_ok=True)
-        for name, field in PRICE_FIELDS.items():
-            new = _field(raw, field, missing)
-            tables[name] = pd.concat([tables[name], new], axis=1).sort_index()
+        # Download in small batches and retry empty batches: Yahoo Finance
+        # sometimes limits requests from shared servers such as GitHub's, and
+        # yfinance then returns empty data without raising an error.
+        for i in range(0, len(missing), BATCH_SIZE):
+            batch = missing[i:i + BATCH_SIZE]
+            for attempt in range(1, 5):
+                raw = yf.download(batch, start=start, end=end, auto_adjust=False,
+                                  actions=True, progress=False, threads=False)
+                if not raw.empty and _field(raw, "Adj Close", batch).notna().any().any():
+                    break
+                print(f"  batch {i // BATCH_SIZE + 1}: empty response, retrying "
+                      f"(attempt {attempt})")
+                time.sleep(15 * attempt)
+            for name, field in PRICE_FIELDS.items():
+                new = (_field(raw, field, batch) if not raw.empty
+                       else pd.DataFrame(columns=batch, dtype=float))
+                tables[name] = pd.concat([tables[name], new], axis=1).sort_index()
+            print(f"  prices downloaded for {min(i + BATCH_SIZE, len(missing))}"
+                  f"/{len(missing)} tickers")
+        for name in PRICE_FIELDS:
             tables[name].to_csv(caches[name])
+
+        empty = [t for t in missing if tables["adj_close"][t].isna().all()]
+        if empty:
+            print(f"  no prices for {len(empty)} tickers: {', '.join(empty)}")
+        if len(empty) > MAX_MISSING_SHARE * len(missing) or len(empty) == len(missing):
+            # Remove the failed tickers from the cache so a later run retries them.
+            for name in PRICE_FIELDS:
+                tables[name].drop(columns=empty).to_csv(caches[name])
+            raise RuntimeError(
+                f"No prices for {len(empty)} of {len(missing)} tickers. Yahoo Finance "
+                "may be limiting requests. Wait a few minutes and run again.")
 
     tables["splits"] = tables["splits"].fillna(0)
     return {name: table.reindex(columns=tickers) for name, table in tables.items()}

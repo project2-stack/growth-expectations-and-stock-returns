@@ -10,8 +10,8 @@ Artificial intelligence companies are a clear case of high expected growth and d
 
 ## Construction
 
-- **Basket A, artificial intelligence companies:** each year, the large-capitalisation firms whose annual reports (Form 10-K) mention "artificial intelligence" most often. The selection uses only filings available at the time of each rebalance, which avoids selecting firms with hindsight.
-- **Basket B, high earnings growth and low valuation:** firms in the top third by earnings-per-share growth and the bottom third by price-to-earnings ratio, excluding members of Basket A and firms with negative earnings.
+- **Basket A, artificial intelligence companies:** each year, the firms whose annual reports (Form 10-K) mention "artificial intelligence" most intensively, measured as mentions per 10,000 words, among firms with at least three mentions. Intensity is used in place of a raw count, since a raw count favours long filings, such as those of large financial firms that discuss artificial intelligence among their risk factors. The selection uses only filings available at the time of each rebalance, which avoids selecting firms with hindsight.
+- **Basket B, high earnings growth and low valuation:** firms in the top third by earnings-per-share growth and the bottom third by price-to-earnings ratio, excluding members of Basket A and firms with negative earnings. Firms whose prior-year earnings were below 1% of the share price are excluded, since growth from a near-zero base reflects a recovery more than sustained growth. Firms with several share classes are counted once.
 - **Weighting:** equal weights at each rebalance. The baskets are then held without trading for twelve months, so weights drift with prices during the year. Transaction costs are charged on the turnover at each rebalance.
 - **Rebalancing:** annual, on the last trading day of April. Most firms with December year ends file their 10-K by the end of March, so a full set of annual reports is public by the rebalance date. Only filings dated on or before the rebalance date are used.
 - **Minimum size:** Basket A holds up to 20 firms and is left empty in any year in which fewer than five firms mention artificial intelligence. This condition is likely to bind in the early years of the sample, which is itself informative about when the theme entered annual reports.
@@ -20,7 +20,7 @@ Artificial intelligence companies are a clear case of high expected growth and d
 
 ## Hypotheses
 
-- **H1:** the realised earnings growth of Basket A falls short of the growth implied by its price-to-earnings ratio. Under the Gordon growth model with full payout of earnings, the implied long-run growth rate is g = r − E/P, where r is the three-month Treasury bill rate plus an equity risk premium of 5%. Realised growth is the annual growth rate of first-reported earnings per share over the following three fiscal years.
+- **H1:** the realised earnings growth of Basket A falls short of the growth implied by its price-to-earnings ratio. Implied growth is the annual growth in earnings per share needed for the firm's price-to-earnings ratio to return to the market median within three years, given that the price is expected to rise at the required return r: 1 + g = (1 + r)(P/E ÷ market P/E)^(1/3). The required return r is the three-month Treasury bill rate plus an equity risk premium of 5%. Realised growth is the annual growth rate of first-reported earnings per share over the same three years, and the gap between the two is measured in log points, so that a few firms growing from a very small base do not dominate the average.
 - **H2:** Basket B earns a higher risk-adjusted return than Basket A over the full sample.
 - **H3:** the gap between implied and realised growth in Basket A is widest after periods of high investor sentiment.
 
@@ -70,7 +70,7 @@ growth-expectations-and-stock-returns/
 ## Known limitations
 
 - Keyword counts measure how often firms discuss artificial intelligence, which is an imperfect proxy for how much of their business depends on it. The abbreviation "AI" is excluded from the count, since it has other meanings in financial filings.
-- The Gordon growth model describes growth over the long run, while realised growth is measured over three years. A gap between the two can reflect this difference in horizon as well as errors in expectations.
+- Implied growth assumes that each firm's price-to-earnings ratio returns to the market median within three years. A firm whose higher valuation is justified for longer than three years will appear to fall short of its implied growth. Dividends are ignored, which slightly overstates implied growth for firms that pay them.
 - Firms with negative earnings at the start or end of the three-year window are excluded from H1 and H3, since a growth rate between a loss and a profit is not defined.
 - Basket A exists only in the later part of the sample, so the firm-level tests rest on a small number of years, and their clustered standard errors are imprecise. The number of years is reported with each test.
 - The universe consists of current S&P 500 members, so firms that left the index during the sample are missing. This survivorship bias is likely to raise the returns of both baskets.
